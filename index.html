@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<!--
+  ============================================================
+  EXPENSE TRACKER — a real JavaScript app you can call your own
+  ============================================================
+  WHAT IT DOES: add income/expenses, see totals, see spending
+  by category, delete entries. Everything is saved in your
+  browser (localStorage), so it survives a refresh.
+
+  HOW TO USE: open this file in a browser and start adding.
+  HOW TO LEARN IT: read the <script> section top to bottom —
+  every part is commented. If any line confuses you, ask me!
+-->
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Expense Tracker</title>
+<style>
+  :root {
+    --bg: #0f172a; --card: #1e293b; --text: #e2e8f0; --muted: #94a3b8;
+    --green: #34d399; --red: #f87171; --accent: #38bdf8;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif; background: var(--bg); color: var(--text); line-height: 1.5; }
+  .wrap { max-width: 640px; margin: 0 auto; padding: 28px 16px 60px; }
+  h1 { text-align: center; margin-bottom: 4px; }
+  .sub { text-align: center; color: var(--muted); margin-bottom: 24px; font-size: .95rem; }
+
+  /* Summary cards */
+  .summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 20px; }
+  .sum-card { background: var(--card); border-radius: 12px; padding: 14px; text-align: center; }
+  .sum-card .label { color: var(--muted); font-size: .8rem; text-transform: uppercase; letter-spacing: .5px; }
+  .sum-card .value { font-size: 1.3rem; font-weight: 700; margin-top: 4px; }
+  .pos { color: var(--green); } .neg { color: var(--red); }
+
+  /* Cards */
+  .card { background: var(--card); border-radius: 12px; padding: 18px; margin-bottom: 20px; }
+  .card h2 { font-size: 1.05rem; margin-bottom: 12px; }
+
+  /* Form */
+  .row { display: flex; gap: 10px; flex-wrap: wrap; }
+  input, select {
+    background: var(--bg); color: var(--text); border: 1px solid rgba(148,163,184,.35);
+    border-radius: 8px; padding: 10px; font-size: .95rem; flex: 1; min-width: 120px;
+  }
+  input:focus, select:focus { outline: none; border-color: var(--accent); }
+  button.add {
+    width: 100%; margin-top: 12px; padding: 11px; border: none; border-radius: 8px;
+    background: var(--accent); color: #04202e; font-weight: 700; font-size: 1rem; cursor: pointer;
+  }
+  button.add:hover { filter: brightness(1.1); }
+  .error { color: var(--red); font-size: .85rem; margin-top: 8px; display: none; }
+
+  /* Chart bars */
+  .bar-row { margin-bottom: 10px; }
+  .bar-label { display: flex; justify-content: space-between; font-size: .85rem; color: var(--muted); margin-bottom: 3px; }
+  .bar-track { background: var(--bg); border-radius: 6px; height: 14px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 6px; background: linear-gradient(90deg, var(--accent), #818cf8); transition: width .4s; }
+
+  /* Transaction list */
+  #list { list-style: none; }
+  #list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 4px; border-bottom: 1px solid rgba(148,163,184,.15); }
+  #list li:last-child { border-bottom: none; }
+  .t-left { display: flex; flex-direction: column; }
+  .t-desc { font-weight: 600; }
+  .t-meta { color: var(--muted); font-size: .8rem; }
+  .t-right { display: flex; align-items: center; gap: 10px; }
+  .t-amount { font-weight: 700; }
+  .t-del { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 1rem; }
+  .t-del:hover { color: var(--red); }
+  .empty { color: var(--muted); text-align: center; padding: 16px 0; font-size: .95rem; }
+  @media (max-width: 480px) { .summary { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>💰 Expense Tracker</h1>
+  <p class="sub">Know where your money goes — data stays in your browser</p>
+
+  <!-- SUMMARY: balance / income / expenses -->
+  <div class="summary">
+    <div class="sum-card"><div class="label">Balance</div><div class="value" id="balance">₹0</div></div>
+    <div class="sum-card"><div class="label">Income</div><div class="value pos" id="income">₹0</div></div>
+    <div class="sum-card"><div class="label">Expenses</div><div class="value neg" id="expenses">₹0</div></div>
+  </div>
+
+  <!-- ADD TRANSACTION FORM -->
+  <div class="card">
+    <h2>Add transaction</h2>
+    <form id="form">
+      <div class="row">
+        <input type="text" id="desc" placeholder="What was it? e.g. Bus pass" maxlength="60" />
+        <input type="number" id="amount" placeholder="Amount (₹)" min="1" step="1" />
+      </div>
+      <div class="row" style="margin-top:10px">
+        <select id="type">
+          <option value="expense">➖ Expense</option>
+          <option value="income">➕ Income</option>
+        </select>
+        <select id="category">
+          <option value="Food">🍔 Food</option>
+          <option value="Travel">🚌 Travel</option>
+          <option value="Education">📚 Education</option>
+          <option value="Fun">🎉 Fun</option>
+          <option value="Other">🧾 Other</option>
+        </select>
+      </div>
+      <button type="submit" class="add">+ Add transaction</button>
+      <p class="error" id="error">Please enter a description and a valid amount.</p>
+    </form>
+  </div>
+
+  <!-- SPENDING CHART -->
+  <div class="card">
+    <h2>Spending by category</h2>
+    <div id="chart"></div>
+  </div>
+
+  <!-- TRANSACTION LIST -->
+  <div class="card">
+    <h2>History</h2>
+    <ul id="list"></ul>
+    <p class="empty" id="empty">No transactions yet — add your first one above! 👆</p>
+  </div>
+</div>
+
+<script>
+  // =====================================================
+  // STEP 1 — STATE: load saved transactions from the browser.
+  // localStorage stores strings, so we convert JSON text ⇄ array.
+  // =====================================================
+  const STORAGE_KEY = "expense-tracker-transactions";
+  let transactions = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+
+  // =====================================================
+  // STEP 2 — helper functions
+  // =====================================================
+
+  // Save the current array into the browser
+  function save() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(transactions));
+  }
+
+  // Format a number as Indian rupees: 1234 → ₹1,234
+  function rupees(n) {
+    return "₹" + n.toLocaleString("en-IN");
+  }
+
+  // Handle form submit: validate → create transaction → save → re-render
+  function addTransaction(event) {
+    event.preventDefault(); // stop the form from reloading the page
+
+    const desc = document.getElementById("desc").value.trim();
+    const amount = Number(document.getElementById("amount").value);
+    const type = document.getElementById("type").value;         // "income" or "expense"
+    const category = document.getElementById("category").value; // only used for expenses
+    const errorEl = document.getElementById("error");
+
+    // Validation: reject empty description or bad amount
+    if (desc === "" || !amount || amount <= 0) {
+      errorEl.style.display = "block";
+      return;
+    }
+    errorEl.style.display = "none";
+
+    // Build the transaction object
+    const transaction = {
+      id: Date.now(),                          // simple unique id
+      desc: desc,
+      amount: amount,
+      type: type,
+      category: type === "income" ? "Income" : category,
+      date: new Date().toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })
+    };
+
+    transactions.unshift(transaction); // add to the TOP of the list
+    save();                              // persist
+    render();                            // refresh the screen
+    document.getElementById("form").reset(); // clear the form
+  }
+
+  // Delete one transaction by its id
+  function deleteTransaction(id) {
+    transactions = transactions.filter(function (t) { return t.id !== id; });
+    save();
+    render();
+  }
+
+  // =====================================================
+  // STEP 3 — RENDER: redraw summary, chart and list from state.
+  // In JS apps, the screen is always a picture of the data.
+  // =====================================================
+  function render() {
+    // --- 3a. Totals ---
+    const income = transactions
+      .filter(function (t) { return t.type === "income"; })
+      .reduce(function (sum, t) { return sum + t.amount; }, 0);
+
+    const expenses = transactions
+      .filter(function (t) { return t.type === "expense"; })
+      .reduce(function (sum, t) { return sum + t.amount; }, 0);
+
+    const balance = income - expenses;
+    const balanceEl = document.getElementById("balance");
+    balanceEl.textContent = rupees(balance);
+    balanceEl.className = "value " + (balance >= 0 ? "pos" : "neg");
+    document.getElementById("income").textContent = rupees(income);
+    document.getElementById("expenses").textContent = rupees(expenses);
+
+    // --- 3b. Category chart (expenses only) ---
+    const chartEl = document.getElementById("chart");
+    chartEl.innerHTML = "";
+    const totals = {}; // e.g. { Food: 500, Travel: 200 }
+    transactions
+      .filter(function (t) { return t.type === "expense"; })
+      .forEach(function (t) { totals[t.category] = (totals[t.category] || 0) + t.amount; });
+
+    const categories = Object.keys(totals);
+    if (categories.length === 0) {
+      chartEl.innerHTML = '<p class="empty">Add an expense to see the chart 📊</p>';
+    } else {
+      const max = Math.max.apply(null, categories.map(function (c) { return totals[c]; }));
+      categories.forEach(function (cat) {
+        const pct = Math.round((totals[cat] / max) * 100); // biggest category = 100% bar
+        const row = document.createElement("div");
+        row.className = "bar-row";
+        // textContent (not innerHTML) for user data — prevents HTML injection. Good habit!
+        row.innerHTML = '<div class="bar-label"><span></span><span></span></div>' +
+                        '<div class="bar-track"><div class="bar-fill"></div></div>';
+        row.querySelector(".bar-label span").textContent = cat;
+        row.querySelectorAll(".bar-label span")[1].textContent = rupees(totals[cat]);
+        row.querySelector(".bar-fill").style.width = pct + "%";
+        chartEl.appendChild(row);
+      });
+    }
+
+    // --- 3c. Transaction list ---
+    const listEl = document.getElementById("list");
+    const emptyEl = document.getElementById("empty");
+    listEl.innerHTML = "";
+    emptyEl.style.display = transactions.length === 0 ? "block" : "none";
+
+    transactions.forEach(function (t) {
+      const li = document.createElement("li");
+
+      const left = document.createElement("div");
+      left.className = "t-left";
+      const descSpan = document.createElement("span");
+      descSpan.className = "t-desc";
+      descSpan.textContent = t.desc; // user text → textContent = safe
+      const metaSpan = document.createElement("span");
+      metaSpan.className = "t-meta";
+      metaSpan.textContent = t.category + " · " + t.date;
+      left.appendChild(descSpan);
+      left.appendChild(metaSpan);
+
+      const right = document.createElement("div");
+      right.className = "t-right";
+      const amountSpan = document.createElement("span");
+      amountSpan.className = "t-amount " + (t.type === "income" ? "pos" : "neg");
+      amountSpan.textContent = (t.type === "income" ? "+" : "−") + rupees(t.amount);
+      const delBtn = document.createElement("button");
+      delBtn.className = "t-del";
+      delBtn.textContent = "✕";
+      delBtn.title = "Delete";
+      delBtn.addEventListener("click", function () { deleteTransaction(t.id); });
+      right.appendChild(amountSpan);
+      right.appendChild(delBtn);
+
+      li.appendChild(left);
+      li.appendChild(right);
+      listEl.appendChild(li);
+    });
+  }
+
+  // =====================================================
+  // STEP 4 — wire it up: listen to the form, draw the first screen.
+  // =====================================================
+  document.getElementById("form").addEventListener("submit", addTransaction);
+  render();
+</script>
+</body>
+</html>
