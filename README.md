@@ -19,14 +19,3 @@ A clean, dependency-free web app to track income and expenses, with category-wis
 ## 🛠️ Built with
 
 `JavaScript` (vanilla, no libraries) · `HTML5` · `CSS3` · `localStorage` — deployed on **GitHub Pages**
-
-## 🚀 Run it locally
-
-Open `index.html` in any browser. Done.
-
-## 📌 What I learned
-
-- How to structure a small app as **state → save → render**, so the UI never drifts out of sync
-- That `localStorage` stores strings, not objects — so everything goes through `JSON.stringify` / `JSON.parse`
-- How to build DOM elements safely with `createElement` and `textContent` instead of `innerHTML`
-- Array methods in practice: `filter`, `reduce`, `forEach`, `map`
